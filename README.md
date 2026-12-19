@@ -23,11 +23,11 @@
 
 ```bash
 # 克隆项目
-git clone https://github.com/你的用户名/wechat-scraper.git
-cd wechat-scraper
+git clone https://github.com/zfy989898/wechat-scraper-.git
+cd wechat-scraper-
 
 # 安装依赖
-pip install requests beautifulsoup4 lxml
+pip install -r requirements.txt
 ```
 
 ### 使用
@@ -44,6 +44,9 @@ python scripts/wechat_scraper.py --keywords "私密保养" --pages 2 --resolve-u
 
 # 仿写分析
 python scripts/analyze_rewrite.py --input output/wechat_*.json --output output/analysis.md
+
+# 只要阅读量 >= 1 万的文章，并输出到自定义目录
+python scripts/wechat_scraper.py --keywords "个人成长" --pages 2 --resolve-url --fetch-stats --min-reads 10000 --output-dir ./out
 ```
 
 ### 获取阅读量（需要微信登录态）
@@ -61,10 +64,13 @@ wechat-scraper/
 ├── scripts/
 │   ├── wechat_scraper.py      # 爬虫主脚本
 │   └── analyze_rewrite.py     # 仿写分析脚本
+├── tests/                     # 单元测试
 ├── output/                    # 结果输出目录
 ├── docs/
 │   └── 获取阅读量指南.md        # 阅读量抓取说明
 ├── requirements.txt           # Python 依赖
+├── CHANGELOG.md               # 更新日志
+├── LICENSE                    # MIT 许可证
 ├── .gitignore                 # Git 忽略规则
 └── README.md                  # 本文件
 ```
@@ -83,6 +89,8 @@ wechat-scraper/
 | `--fetch-stats` | 抓取阅读量/点赞（需浏览器登录） | 否 |
 | `--proxy` | HTTP 代理地址 | 无 |
 | `--format` | 输出格式: csv/json/md/all | all |
+| `--min-reads` | 只保留阅读量 >= N 的文章（需配合 `--resolve-url --fetch-stats`） | 0（不过滤） |
+| `--output-dir` | 输出目录 | 脚本上级 `output/` |
 
 ### analyze_rewrite.py
 
@@ -100,6 +108,12 @@ wechat-scraper/
 - `output/wechat_关键词_时间戳.md` — 可读报告
 - `output/rewrite_*.md` — 仿写分析报告
 
+## 🧪 测试
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## ⚠️ 注意事项
 
 1. **搜狗反爬**：连续大量请求会触发验证码，建议 `--delay` ≥ 2s
@@ -107,6 +121,13 @@ wechat-scraper/
 3. **原文链接**：搜狗拼接的链接有时效性，过段时间会失效
 4. **合法使用**：请遵守相关平台的使用条款，仅用于个人学习研究
 
+## 📜 更新日志
+
+- **0.2.0** (2026-12-19)：修复「万」后缀阅读量解析；新增 `--min-reads`、`--output-dir`；新增单元测试；补充 LICENSE。
+- **0.1.0** (2026-07-11)：初始版本。
+
+详见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 📄 License
 
-MIT
+MIT — 见 [LICENSE](LICENSE)。
