@@ -17,6 +17,7 @@
     --format all
 """
 
+import argparse
 import requests
 import re
 import csv
@@ -274,18 +275,30 @@ def merge_results(all_keyword_articles):
 #  热度排序
 # ═══════════════════════════════════════════
 
+def parse_reads(value):
+    """把公众号阅读量字符串解析成整数。
+
+    支持纯数字 ("1234")、千分位 ("1,234") 以及中文「万」后缀
+    ("1.2万" -> 12000, "10万+" -> 100000)。无法解析时返回 0。
+    """
+    if not value:
+        return 0
+    s = str(value).strip().replace(",", "").replace("+", "").strip()
+    if not s:
+        return 0
+    mult = 1
+    if "万" in s:
+        s = s.replace("万", "").strip()
+        mult = 10000
+    try:
+        return int(float(s) * mult)
+    except (TypeError, ValueError):
+        return 0
+
+
 def sort_by_hot(articles):
     """多信号综合热度排序"""
     now = datetime.now()
-
-    def parse_reads(r):
-        if not r:
-            return 0
-        r = r.replace(",", "").replace("万", "0000").strip()
-        try:
-            return int(r)
-        except:
-            return 0
 
     def score(art):
         s = 0
@@ -443,6 +456,10 @@ def main():
     parser.add_argument("--proxy", help="【G】代理地址，如 http://127.0.0.1:7890")
     parser.add_argument("--no-hot-sort", action="store_true",
                         help="关闭热度排序，按原始顺序输出")
+    parser.add_argument("--min-reads", type=int, default=0,
+                        help="只保留阅读量 >= N 的文章 (默认 0 不过滤；需配合 --resolve-url --fetch-stats 才能拿到阅读量)")
+    parser.add_argument("--output-dir", default="",
+                        help="输出目录 (默认: 脚本上级的 output/)")
 
     args = parser.parse_args()
 
@@ -487,6 +504,20 @@ def main():
         print(f"\n─── B: 抓取阅读量/点赞 ───", file=sys.stderr)
         articles = fetch_read_stats(articles, session, delay=0.3)
 
+    # 4.5 阅读量下限过滤 (可选)
+    if args.min_reads > 0:
+        if not (args.fetch_stats and args.resolve_url):
+            print("\n[警告] --min-reads 需要配合 --resolve-url --fetch-stats 才能拿到阅读量，"
+                  "当前未抓取阅读量，所有文章都会被过滤。", file=sys.stderr)
+        before = len(articles)
+        articles = [a for a in articles
+                    if parse_reads(a.get("reads", "")) >= args.min_reads]
+        print(f"\n[过滤] 阅读量 >= {args.min_reads}: {before} → {len(articles)} 篇",
+              file=sys.stderr)
+        if not articles:
+            print("\n[结果] 没有满足阅读量下限的文章。", file=sys.stderr)
+            return
+
     # 5. 热度排序
     if not args.no_hot_sort:
         articles = sort_by_hot(articles)
@@ -496,7 +527,11 @@ def main():
 
     # 7. 输出
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    outdir = ensure_output_dir()
+    if args.output_dir:
+        outdir = os.path.abspath(args.output_dir)
+        os.makedirs(outdir, exist_ok=True)
+    else:
+        outdir = ensure_output_dir()
     safe = re.sub(r"[^\w]", "_", "_".join(keywords))[:40]
 
     print(f"\n{'='*60}", file=sys.stderr)
@@ -525,5 +560,4 @@ def main():
 
 
 if __name__ == "__main__":
-    import argparse
     main()
