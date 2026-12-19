@@ -168,7 +168,7 @@ def analyze_title(title):
 def extract_keywords(text):
     """提取关键词（基于长度和词频的启发式方法）"""
     # 先分词（简单按标点/空格切分）
-    segments = re.split(r"[，。！？、；：""''（）、|\s…—·\[\]{}]", text)
+    segments = re.split(r"[，。！？、；：\"'“”‘’（）、|\s…—·\[\]{}]", text)
     # 滤掉太短的
     words = [s.strip() for s in segments if len(s.strip()) >= 2]
     # 去重保序
