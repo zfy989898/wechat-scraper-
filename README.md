@@ -91,6 +91,7 @@ wechat-scraper/
 | `--format` | 输出格式: csv/json/md/all | all |
 | `--min-reads` | 只保留阅读量 >= N 的文章（需配合 `--resolve-url --fetch-stats`） | 0（不过滤） |
 | `--output-dir` | 输出目录 | 脚本上级 `output/` |
+| `--version` | 显示版本号并退出 | — |
 
 ### analyze_rewrite.py
 
@@ -123,7 +124,7 @@ python -m unittest discover -s tests -v
 
 ## 📜 更新日志
 
-- **0.2.0** (2026-12-19)：修复「万」后缀阅读量解析；新增 `--min-reads`、`--output-dir`；新增单元测试；补充 LICENSE。
+- **0.2.0** (2026-12-19)：修复「万」后缀阅读量解析；新增 `--min-reads`、`--output-dir`、`--version`；新增单元测试；补充 LICENSE。
 - **0.1.0** (2026-07-11)：初始版本。
 
 详见 [CHANGELOG.md](CHANGELOG.md)。
