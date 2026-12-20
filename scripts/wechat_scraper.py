@@ -437,7 +437,8 @@ def ensure_output_dir():
 #  CLI 入口
 # ═══════════════════════════════════════════
 
-def main():
+def build_parser():
+    """构造命令行参数解析器（独立函数，便于单元测试与复用）。"""
     parser = argparse.ArgumentParser(
         description="微信公众号爆文爬虫 v2 (A+B+F+G 组合增强版)"
     )
@@ -464,8 +465,11 @@ def main():
                         help="输出目录 (默认: 脚本上级的 output/)")
     parser.add_argument("--version", action="version",
                         version=f"%(prog)s {__version__}")
+    return parser
 
-    args = parser.parse_args()
+
+def main():
+    args = build_parser().parse_args()
 
     keywords = [kw.strip() for kw in args.keywords.split(",") if kw.strip()]
     print(f"\n{'='*60}", file=sys.stderr)

@@ -4,6 +4,8 @@
     python -m unittest discover -s tests -v
 """
 
+import contextlib
+import io
 import subprocess
 import sys
 import unittest
@@ -30,6 +32,44 @@ class VersionTest(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0)
         self.assertIn("0.2.0", proc.stdout)
+
+
+class BuildParserTest(unittest.TestCase):
+    def test_defaults(self):
+        args = ws.build_parser().parse_args(["-k", "教练对话"])
+        self.assertEqual(args.keywords, "教练对话")
+        self.assertEqual(args.pages, 3)
+        self.assertEqual(args.delay, 2.5)
+        self.assertEqual(args.top, 20)
+        self.assertEqual(args.format, "all")
+        self.assertFalse(args.resolve_url)
+        self.assertFalse(args.fetch_stats)
+        self.assertIsNone(args.proxy)
+        self.assertFalse(args.no_hot_sort)
+        self.assertEqual(args.min_reads, 0)
+        self.assertEqual(args.output_dir, "")
+
+    def test_min_reads_output_dir_and_all_formats(self):
+        for fmt in ("csv", "json", "md", "all"):
+            args = ws.build_parser().parse_args(
+                ["-k", "个人成长", "--min-reads", "10000",
+                 "--output-dir", "./out", "--format", fmt]
+            )
+            self.assertEqual(args.min_reads, 10000)
+            self.assertEqual(args.output_dir, "./out")
+            self.assertEqual(args.format, fmt)
+
+    def test_format_rejects_unknown_choice(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                ws.build_parser().parse_args(["-k", "x", "--format", "xml"])
+        self.assertEqual(ctx.exception.code, 2)
+
+    def test_keywords_is_required(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                ws.build_parser().parse_args([])
+        self.assertEqual(ctx.exception.code, 2)
 
 
 class ParseReadsTest(unittest.TestCase):
