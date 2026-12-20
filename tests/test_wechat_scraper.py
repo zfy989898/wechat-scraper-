@@ -4,6 +4,7 @@
     python -m unittest discover -s tests -v
 """
 
+import subprocess
 import sys
 import unittest
 from datetime import datetime
@@ -14,6 +15,21 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import wechat_scraper as ws
 import analyze_rewrite as ar
+
+
+class VersionTest(unittest.TestCase):
+    def test_module_version(self):
+        self.assertEqual(ws.__version__, "0.2.0")
+
+    def test_cli_version_flag(self):
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "wechat_scraper.py"), "--version"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("0.2.0", proc.stdout)
 
 
 class ParseReadsTest(unittest.TestCase):

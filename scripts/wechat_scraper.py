@@ -30,6 +30,8 @@ from datetime import datetime
 from urllib.parse import quote, urljoin
 from bs4 import BeautifulSoup
 
+__version__ = "0.2.0"
+
 # ═══════════════════════════════════════════
 #  配置
 # ═══════════════════════════════════════════
@@ -460,6 +462,8 @@ def main():
                         help="只保留阅读量 >= N 的文章 (默认 0 不过滤；需配合 --resolve-url --fetch-stats 才能拿到阅读量)")
     parser.add_argument("--output-dir", default="",
                         help="输出目录 (默认: 脚本上级的 output/)")
+    parser.add_argument("--version", action="version",
+                        version=f"%(prog)s {__version__}")
 
     args = parser.parse_args()
 
