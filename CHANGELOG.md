@@ -10,8 +10,9 @@
 ### 新增
 - `--min-reads N`：只保留阅读量 ≥ N 的文章（需配合 `--resolve-url --fetch-stats`）。
 - `--output-dir DIR`：指定输出目录，默认仍为脚本上级的 `output/`。
+- `--timeout SECONDS`：单次 HTTP 请求超时（默认 15 秒），贯穿 `sogou_search()`、`resolve_real_urls()`、`fetch_read_stats()` 三处 `session.get`。
 - `--version`：输出版本号（`scripts/wechat_scraper.py` 顶部 `__version__ = "0.2.0"`）并退出。
-- `tests/` 单元测试（13 个用例，不发起网络请求）：覆盖版本号、阅读量解析、多关键词去重、热度排序、搜狗结果页解析、标题分析与关键词提取。
+- `tests/` 单元测试（22 个用例，不发起网络请求）：覆盖版本号、命令行参数解析与超时传递、阅读量解析、多关键词去重、热度排序、搜狗结果页解析、标题分析与关键词提取。
 - 添加 `LICENSE`（MIT，与 README 声明一致）。
 
 ### 文档
