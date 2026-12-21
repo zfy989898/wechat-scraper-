@@ -78,7 +78,7 @@ def smart_delay(base, jitter=1.5):
 #  搜狗微信搜索
 # ═══════════════════════════════════════════
 
-def sogou_search(keyword, pages=3, session=None, proxy=None, base_delay=2.0):
+def sogou_search(keyword, pages=3, session=None, proxy=None, base_delay=2.0, timeout=15):
     """在搜狗微信搜索中搜索关键词"""
     if session is None:
         session = make_session(proxy)
@@ -94,7 +94,7 @@ def sogou_search(keyword, pages=3, session=None, proxy=None, base_delay=2.0):
         rotate_ua(session)
 
         try:
-            resp = session.get(url, timeout=15)
+            resp = session.get(url, timeout=timeout)
             resp.encoding = "utf-8"
         except Exception as e:
             print(f"  [错误] 请求失败: {e}", file=sys.stderr)
@@ -175,7 +175,7 @@ def _parse_sogou_page(html, keyword):
 #  A - 原文链接解析
 # ═══════════════════════════════════════════
 
-def resolve_real_urls(articles, session, delay=0.3):
+def resolve_real_urls(articles, session, delay=0.3, timeout=15):
     """
     从搜狗链接页面的 JS 中提取微信公众号真实原文链接 (A)。
     
@@ -190,7 +190,7 @@ def resolve_real_urls(articles, session, delay=0.3):
         print(f"  [A] {i+1}/{total} 解析原文链接...", file=sys.stderr)
         try:
             rotate_ua(session)
-            resp = session.get(art["link"], timeout=15)
+            resp = session.get(art["link"], timeout=timeout)
             resp.encoding = "utf-8"
             html = resp.text
 
@@ -215,7 +215,7 @@ def resolve_real_urls(articles, session, delay=0.3):
 #  B - 阅读量/点赞抓取
 # ═══════════════════════════════════════════
 
-def fetch_read_stats(articles, session, delay=0.5):
+def fetch_read_stats(articles, session, delay=0.5, timeout=15):
     """从原文页尝试抓取阅读量和点赞数"""
     total = len(articles)
     for i, art in enumerate(articles):
@@ -226,7 +226,7 @@ def fetch_read_stats(articles, session, delay=0.5):
         print(f"  [B] {i+1}/{total} 抓取阅读量...", file=sys.stderr)
         try:
             rotate_ua(session)
-            resp = session.get(url, timeout=15)
+            resp = session.get(url, timeout=timeout)
             resp.encoding = "utf-8"
             html = resp.text
 
@@ -448,6 +448,8 @@ def build_parser():
                         help="每关键词翻页数 (默认 3)")
     parser.add_argument("--delay", type=float, default=2.5,
                         help="请求间隔基准秒数 (默认 2.5，会加随机抖动)")
+    parser.add_argument("--timeout", type=float, default=15,
+                        help="单次 HTTP 请求超时秒数 (默认 15)")
     parser.add_argument("--top", type=int, default=20,
                         help="最终输出前 N 条 (默认 20)")
     parser.add_argument("--format", choices=["csv", "json", "md", "all"],
@@ -487,7 +489,8 @@ def main():
     for kw in keywords:
         print(f"\n─── 关键词: 「{kw}」 ───", file=sys.stderr)
         arts = sogou_search(kw, pages=args.pages, session=session,
-                            proxy=args.proxy, base_delay=args.delay)
+                            proxy=args.proxy, base_delay=args.delay,
+                            timeout=args.timeout)
         all_articles.extend(arts)
         # 多关键词间隔
         if kw != keywords[-1]:
@@ -505,12 +508,14 @@ def main():
     # 3. 原文跳转 (A)
     if args.resolve_url:
         print(f"\n─── A: 解析原文链接 ───", file=sys.stderr)
-        articles = resolve_real_urls(articles, session, delay=0.3)
+        articles = resolve_real_urls(articles, session, delay=0.3,
+                                     timeout=args.timeout)
 
     # 4. 阅读量/点赞 (B)
     if args.fetch_stats and args.resolve_url:
         print(f"\n─── B: 抓取阅读量/点赞 ───", file=sys.stderr)
-        articles = fetch_read_stats(articles, session, delay=0.3)
+        articles = fetch_read_stats(articles, session, delay=0.3,
+                                    timeout=args.timeout)
 
     # 4.5 阅读量下限过滤 (可选)
     if args.min_reads > 0:

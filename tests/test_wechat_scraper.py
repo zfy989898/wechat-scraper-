@@ -59,6 +59,13 @@ class BuildParserTest(unittest.TestCase):
             self.assertEqual(args.output_dir, "./out")
             self.assertEqual(args.format, fmt)
 
+    def test_timeout_default_and_custom(self):
+        self.assertEqual(ws.build_parser().parse_args(["-k", "x"]).timeout, 15)
+        self.assertEqual(
+            ws.build_parser().parse_args(["-k", "x", "--timeout", "7.5"]).timeout,
+            7.5,
+        )
+
     def test_format_rejects_unknown_choice(self):
         with contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit) as ctx:
@@ -70,6 +77,56 @@ class BuildParserTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as ctx:
                 ws.build_parser().parse_args([])
         self.assertEqual(ctx.exception.code, 2)
+
+
+class _FakeResponse:
+    def __init__(self, text):
+        self.text = text
+        self.encoding = None
+
+
+class _FakeSession:
+    def __init__(self, text="<html></html>"):
+        self.headers = {}
+        self.timeouts = []
+        self._text = text
+
+    def get(self, url, timeout=None):
+        self.timeouts.append(timeout)
+        return _FakeResponse(self._text)
+
+
+class TimeoutTest(unittest.TestCase):
+    STATS_HTML = '<span id="js_readNum">1.2万</span><span id="js_likeNum">320</span>'
+
+    def test_sogou_search_passes_timeout(self):
+        sess = _FakeSession()
+        with contextlib.redirect_stderr(io.StringIO()):
+            ws.sogou_search("测试", pages=1, session=sess, timeout=7)
+        self.assertEqual(sess.timeouts, [7])
+
+    def test_resolve_real_urls_passes_timeout(self):
+        sess = _FakeSession()
+        arts = [{"link": "https://weixin.sogou.com/link?url=abc"}]
+        with contextlib.redirect_stderr(io.StringIO()):
+            ws.resolve_real_urls(arts, sess, delay=0, timeout=7)
+        self.assertEqual(sess.timeouts, [7])
+
+    def test_fetch_read_stats_passes_timeout(self):
+        sess = _FakeSession(self.STATS_HTML)
+        arts = [{"link": "https://weixin.sogou.com/link?url=abc",
+                 "real_url": "https://mp.weixin.qq.com/s/demo"}]
+        with contextlib.redirect_stderr(io.StringIO()):
+            ws.fetch_read_stats(arts, sess, delay=0, timeout=7)
+        self.assertEqual(sess.timeouts, [7])
+        self.assertEqual(arts[0]["reads"], "1.2万")
+        self.assertEqual(arts[0]["likes"], "320")
+
+    def test_default_timeout_is_15_seconds(self):
+        sess = _FakeSession()
+        with contextlib.redirect_stderr(io.StringIO()):
+            ws.sogou_search("测试", pages=1, session=sess)
+        self.assertEqual(sess.timeouts, [15])
 
 
 class ParseReadsTest(unittest.TestCase):
