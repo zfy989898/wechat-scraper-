@@ -18,6 +18,7 @@
 
 ### 文档
 - README：修正 clone 地址、补充新参数说明与测试命令、增加更新日志入口。
+- 新增 GitHub Actions 工作流 `.github/workflows/tests.yml`：push 到 `main` 与 Pull Request 时在 Python 3.10 / 3.12 / 3.13 上运行 `python -W error::SyntaxWarning -m unittest discover -s tests -v`。
 
 ## 0.1.0 — 2026-07-11
 

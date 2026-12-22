@@ -117,6 +117,8 @@ wechat-scraper/
 python -m unittest discover -s tests -v
 ```
 
+以上测试不联网。仓库也配置了 GitHub Actions（`.github/workflows/tests.yml`）：每次 push 到 `main` 或提交 Pull Request 时，会在 Python 3.10 / 3.12 / 3.13 上安装 `requirements.txt` 并运行同一套测试（附加 `-W error::SyntaxWarning`，把语法告警当作错误）。
+
 ## ⚠️ 注意事项
 
 1. **搜狗反爬**：连续大量请求会触发验证码，建议 `--delay` ≥ 2s
