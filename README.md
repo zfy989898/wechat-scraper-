@@ -85,6 +85,7 @@ wechat-scraper/
 | `--pages` / `-p` | 每关键词翻页数 | 3 |
 | `--delay` | 请求间隔（自动抖动） | 2.5s |
 | `--timeout` | 单次 HTTP 请求超时秒数 | 15s |
+| `--retries` | 网络异常时的重试次数（最多请求 `N+1` 次） | 2 |
 | `--top` | 输出前 N 条 | 20 |
 | `--resolve-url` | 解析真实原文链接 | 否 |
 | `--fetch-stats` | 抓取阅读量/点赞（需浏览器登录） | 否 |
@@ -125,7 +126,7 @@ python -m unittest discover -s tests -v
 
 ## 📜 更新日志
 
-- **0.2.0** (2026-12-19)：修复「万」后缀阅读量解析；新增 `--min-reads`、`--output-dir`、`--version`、`--timeout`；新增单元测试；补充 LICENSE。
+- **0.2.0** (2026-12-19)：修复「万」后缀阅读量解析；新增 `--min-reads`、`--output-dir`、`--version`、`--timeout`、`--retries`；新增单元测试；补充 LICENSE。
 - **0.1.0** (2026-07-11)：初始版本。
 
 详见 [CHANGELOG.md](CHANGELOG.md)。
