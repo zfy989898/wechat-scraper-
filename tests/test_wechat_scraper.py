@@ -11,6 +11,9 @@ import sys
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
+
+import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -48,6 +51,7 @@ class BuildParserTest(unittest.TestCase):
         self.assertFalse(args.no_hot_sort)
         self.assertEqual(args.min_reads, 0)
         self.assertEqual(args.output_dir, "")
+        self.assertEqual(args.retries, 2)
 
     def test_min_reads_output_dir_and_all_formats(self):
         for fmt in ("csv", "json", "md", "all"):
@@ -64,6 +68,13 @@ class BuildParserTest(unittest.TestCase):
         self.assertEqual(
             ws.build_parser().parse_args(["-k", "x", "--timeout", "7.5"]).timeout,
             7.5,
+        )
+
+    def test_retries_default_and_custom(self):
+        self.assertEqual(ws.build_parser().parse_args(["-k", "x"]).retries, 2)
+        self.assertEqual(
+            ws.build_parser().parse_args(["-k", "x", "--retries", "4"]).retries,
+            4,
         )
 
     def test_format_rejects_unknown_choice(self):
@@ -127,6 +138,85 @@ class TimeoutTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             ws.sogou_search("测试", pages=1, session=sess)
         self.assertEqual(sess.timeouts, [15])
+
+
+class _FlakySession:
+    """前 failures 次 get 抛 ConnectionError，之后返回固定响应。"""
+
+    def __init__(self, failures):
+        self.headers = {}
+        self.failures = failures
+        self.calls = 0
+        self.timeouts = []
+
+    def get(self, url, timeout=None):
+        self.calls += 1
+        self.timeouts.append(timeout)
+        if self.calls <= self.failures:
+            raise requests.ConnectionError(f"boom {self.calls}")
+        return _FakeResponse("<html></html>")
+
+
+class _ErrorSession:
+    def __init__(self, exc):
+        self.headers = {}
+        self.calls = 0
+        self.exc = exc
+
+    def get(self, url, timeout=None):
+        self.calls += 1
+        raise self.exc
+
+
+class RetryTest(unittest.TestCase):
+    def test_retries_until_success(self):
+        sess = _FlakySession(failures=2)
+        with contextlib.redirect_stderr(io.StringIO()), \
+                mock.patch("wechat_scraper.time.sleep") as sleeper:
+            resp = ws.request_get(sess, "https://example.test/x", timeout=7,
+                                  retries=2, backoff=1.0)
+        self.assertEqual(resp.text, "<html></html>")
+        self.assertEqual(sess.calls, 3)
+        self.assertEqual(sess.timeouts, [7, 7, 7])
+        self.assertEqual([c.args[0] for c in sleeper.call_args_list], [1.0, 2.0])
+
+    def test_raises_after_all_attempts_fail(self):
+        sess = _ErrorSession(requests.ConnectionError("still down"))
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(requests.ConnectionError):
+                ws.request_get(sess, "https://example.test/x", retries=2, backoff=0)
+        self.assertEqual(sess.calls, 3)
+
+    def test_zero_retries_makes_single_attempt(self):
+        sess = _ErrorSession(requests.Timeout("slow"))
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(requests.Timeout):
+                ws.request_get(sess, "https://example.test/x", retries=0, backoff=0)
+        self.assertEqual(sess.calls, 1)
+
+    def test_non_request_exceptions_are_not_retried(self):
+        sess = _ErrorSession(ValueError("bad url"))
+        with self.assertRaises(ValueError):
+            ws.request_get(sess, "not-a-url", retries=2, backoff=0)
+        self.assertEqual(sess.calls, 1)
+
+    def test_three_call_sites_retry_through_request_get(self):
+        with contextlib.redirect_stderr(io.StringIO()), \
+                mock.patch("wechat_scraper.time.sleep"):
+            s1 = _FlakySession(failures=2)
+            ws.sogou_search("测试", pages=1, session=s1)
+            self.assertEqual(s1.calls, 3)
+
+            s2 = _FlakySession(failures=2)
+            ws.resolve_real_urls([{"link": "https://weixin.sogou.com/link?url=a"}],
+                                 s2, delay=0)
+            self.assertEqual(s2.calls, 3)
+
+            s3 = _FlakySession(failures=2)
+            ws.fetch_read_stats(
+                [{"link": "https://weixin.sogou.com/link?url=a",
+                  "real_url": "https://mp.weixin.qq.com/s/demo"}], s3, delay=0)
+            self.assertEqual(s3.calls, 3)
 
 
 class ParseReadsTest(unittest.TestCase):

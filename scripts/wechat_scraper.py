@@ -74,11 +74,32 @@ def smart_delay(base, jitter=1.5):
     time.sleep(d)
 
 
+def request_get(session, url, timeout=15, retries=2, backoff=1.0):
+    """发送 GET 请求；遇到网络异常按退避间隔重试，仍失败则抛出最后一次异常。
+
+    retries 为首次尝试之后的重试次数（默认 2，即最多请求 3 次）。
+    每次重试前等待 backoff * 已重试次数 秒（backoff=0 表示不等待）。
+    """
+    attempt = 0
+    while True:
+        try:
+            return session.get(url, timeout=timeout)
+        except requests.RequestException as e:
+            if attempt >= retries:
+                raise
+            attempt += 1
+            wait = backoff * attempt
+            print(f"    [重试] 请求失败: {e}；{wait:.1f}s 后第 {attempt}/{retries} 次重试",
+                  file=sys.stderr)
+            if wait > 0:
+                time.sleep(wait)
+
+
 # ═══════════════════════════════════════════
 #  搜狗微信搜索
 # ═══════════════════════════════════════════
 
-def sogou_search(keyword, pages=3, session=None, proxy=None, base_delay=2.0, timeout=15):
+def sogou_search(keyword, pages=3, session=None, proxy=None, base_delay=2.0, timeout=15, retries=2):
     """在搜狗微信搜索中搜索关键词"""
     if session is None:
         session = make_session(proxy)
@@ -94,7 +115,7 @@ def sogou_search(keyword, pages=3, session=None, proxy=None, base_delay=2.0, tim
         rotate_ua(session)
 
         try:
-            resp = session.get(url, timeout=timeout)
+            resp = request_get(session, url, timeout=timeout, retries=retries)
             resp.encoding = "utf-8"
         except Exception as e:
             print(f"  [错误] 请求失败: {e}", file=sys.stderr)
@@ -175,7 +196,7 @@ def _parse_sogou_page(html, keyword):
 #  A - 原文链接解析
 # ═══════════════════════════════════════════
 
-def resolve_real_urls(articles, session, delay=0.3, timeout=15):
+def resolve_real_urls(articles, session, delay=0.3, timeout=15, retries=2):
     """
     从搜狗链接页面的 JS 中提取微信公众号真实原文链接 (A)。
     
@@ -190,7 +211,7 @@ def resolve_real_urls(articles, session, delay=0.3, timeout=15):
         print(f"  [A] {i+1}/{total} 解析原文链接...", file=sys.stderr)
         try:
             rotate_ua(session)
-            resp = session.get(art["link"], timeout=timeout)
+            resp = request_get(session, art["link"], timeout=timeout, retries=retries)
             resp.encoding = "utf-8"
             html = resp.text
 
@@ -215,7 +236,7 @@ def resolve_real_urls(articles, session, delay=0.3, timeout=15):
 #  B - 阅读量/点赞抓取
 # ═══════════════════════════════════════════
 
-def fetch_read_stats(articles, session, delay=0.5, timeout=15):
+def fetch_read_stats(articles, session, delay=0.5, timeout=15, retries=2):
     """从原文页尝试抓取阅读量和点赞数"""
     total = len(articles)
     for i, art in enumerate(articles):
@@ -226,7 +247,7 @@ def fetch_read_stats(articles, session, delay=0.5, timeout=15):
         print(f"  [B] {i+1}/{total} 抓取阅读量...", file=sys.stderr)
         try:
             rotate_ua(session)
-            resp = session.get(url, timeout=timeout)
+            resp = request_get(session, url, timeout=timeout, retries=retries)
             resp.encoding = "utf-8"
             html = resp.text
 
@@ -450,6 +471,8 @@ def build_parser():
                         help="请求间隔基准秒数 (默认 2.5，会加随机抖动)")
     parser.add_argument("--timeout", type=float, default=15,
                         help="单次 HTTP 请求超时秒数 (默认 15)")
+    parser.add_argument("--retries", type=int, default=2,
+                        help="网络异常时的重试次数 (默认 2，即最多请求 3 次)")
     parser.add_argument("--top", type=int, default=20,
                         help="最终输出前 N 条 (默认 20)")
     parser.add_argument("--format", choices=["csv", "json", "md", "all"],
@@ -490,7 +513,7 @@ def main():
         print(f"\n─── 关键词: 「{kw}」 ───", file=sys.stderr)
         arts = sogou_search(kw, pages=args.pages, session=session,
                             proxy=args.proxy, base_delay=args.delay,
-                            timeout=args.timeout)
+                            timeout=args.timeout, retries=args.retries)
         all_articles.extend(arts)
         # 多关键词间隔
         if kw != keywords[-1]:
@@ -509,13 +532,13 @@ def main():
     if args.resolve_url:
         print(f"\n─── A: 解析原文链接 ───", file=sys.stderr)
         articles = resolve_real_urls(articles, session, delay=0.3,
-                                     timeout=args.timeout)
+                                     timeout=args.timeout, retries=args.retries)
 
     # 4. 阅读量/点赞 (B)
     if args.fetch_stats and args.resolve_url:
         print(f"\n─── B: 抓取阅读量/点赞 ───", file=sys.stderr)
         articles = fetch_read_stats(articles, session, delay=0.3,
-                                    timeout=args.timeout)
+                                    timeout=args.timeout, retries=args.retries)
 
     # 4.5 阅读量下限过滤 (可选)
     if args.min_reads > 0:
