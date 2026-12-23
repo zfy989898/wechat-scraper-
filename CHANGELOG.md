@@ -19,6 +19,7 @@
 ### 文档
 - README：修正 clone 地址、补充新参数说明与测试命令、增加更新日志入口。
 - 新增 GitHub Actions 工作流 `.github/workflows/tests.yml`：push 到 `main` 与 Pull Request 时在 Python 3.10 / 3.12 / 3.13 上运行 `python -W error::SyntaxWarning -m unittest discover -s tests -v`。
+- 新增 `docs/输出格式说明.md`：按 `export_csv()` / `export_json()` / `export_markdown()` 实际实现记录输出目录与文件名规则、CSV 十列与 `utf-8-sig` 编码、JSON 字段（`keywords` 为数组）、Markdown 报告结构；README 输出文件一节加入链接。
 
 ## 0.1.0 — 2026-07-11
 

@@ -67,7 +67,8 @@ wechat-scraper/
 ├── tests/                     # 单元测试
 ├── output/                    # 结果输出目录
 ├── docs/
-│   └── 获取阅读量指南.md        # 阅读量抓取说明
+│   ├── 获取阅读量指南.md        # 阅读量抓取说明
+│   └── 输出格式说明.md          # CSV / JSON / Markdown 字段说明
 ├── requirements.txt           # Python 依赖
 ├── CHANGELOG.md               # 更新日志
 ├── LICENSE                    # MIT 许可证
@@ -110,6 +111,8 @@ wechat-scraper/
 - `output/wechat_关键词_时间戳.json` — 完整数据（含真实地址）
 - `output/wechat_关键词_时间戳.md` — 可读报告
 - `output/rewrite_*.md` — 仿写分析报告
+
+各格式的列名、编码与字段说明见 [`docs/输出格式说明.md`](docs/输出格式说明.md)。
 
 ## 🧪 测试
 
