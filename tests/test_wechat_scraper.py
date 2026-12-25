@@ -5,9 +5,12 @@
 """
 
 import contextlib
+import csv
 import io
+import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -287,6 +290,95 @@ class ParseSogouPageTest(unittest.TestCase):
             datetime.fromtimestamp(1751900000).strftime("%Y-%m-%d"),
         )
         self.assertEqual(art["_keyword"], "测试")
+
+
+class ExportTest(unittest.TestCase):
+    ARTICLES = [
+        {
+            "title": "标题甲",
+            "account": "公众号甲",
+            "date": "2026-12-24",
+            "summary": "摘要甲",
+            "reads": "1.2万",
+            "likes": "88",
+            "_keywords": ["个人成长", "教练对话"],
+            "real_url": "https://mp.weixin.qq.com/s/abc",
+            "link": "https://weixin.sogou.com/link?url=abc",
+        },
+        {
+            "title": "标题乙",
+            "account": "公众号乙",
+            "date": "2026-12-23",
+            "summary": "",
+            "reads": "300",
+            "likes": "",
+            "_keyword": "个人成长",
+            "link": "https://weixin.sogou.com/link?url=def",
+        },
+    ]
+
+    def test_export_csv_header_and_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "out.csv"
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                ws.export_csv(self.ARTICLES, str(path))
+            self.assertIn("[导出] CSV", err.getvalue())
+            raw = path.read_bytes()
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+            with open(path, encoding="utf-8-sig", newline="") as f:
+                rows = list(csv.reader(f))
+            self.assertEqual(rows[0], [
+                "rank", "title", "account", "date", "summary",
+                "reads", "likes", "keywords", "real_url", "link",
+            ])
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(rows[1], [
+                "1", "标题甲", "公众号甲", "2026-12-24", "摘要甲",
+                "1.2万", "88", "个人成长, 教练对话",
+                "https://mp.weixin.qq.com/s/abc",
+                "https://weixin.sogou.com/link?url=abc",
+            ])
+            self.assertEqual(rows[2][0], "2")
+            self.assertEqual(rows[2][7], "个人成长")
+            self.assertEqual(rows[2][8], "")
+
+    def test_export_json_fields_and_ranks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "out.json"
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                ws.export_json(self.ARTICLES, str(path))
+            self.assertIn("[导出] JSON", err.getvalue())
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual([item["rank"] for item in data], [1, 2])
+            self.assertEqual(list(data[0].keys()), [
+                "rank", "title", "account", "date", "summary",
+                "reads", "likes", "keywords", "real_url", "link",
+            ])
+            self.assertEqual(data[0]["keywords"], ["个人成长", "教练对话"])
+            self.assertEqual(data[1]["keywords"], ["个人成长"])
+            self.assertEqual(data[0]["real_url"], "https://mp.weixin.qq.com/s/abc")
+            self.assertEqual(data[1]["real_url"], "")
+
+    def test_export_markdown_sections_and_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "out.md"
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                ws.export_markdown(self.ARTICLES, "个人成长", str(path))
+            self.assertIn("[导出] MD", err.getvalue())
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("# 微信公众号爆文报告 — 「个人成长」", text)
+            self.assertIn("- 文章总数: 2", text)
+            self.assertIn("## 1. 标题甲", text)
+            self.assertIn("- **阅读量**: 1.2万", text)
+            self.assertIn("- **匹配关键词**: 个人成长, 教练对话", text)
+            self.assertIn(
+                "- **原文**: [点此阅读](https://mp.weixin.qq.com/s/abc)", text
+            )
+            self.assertIn("## 2. 标题乙", text)
+            self.assertIn(
+                "- **搜狗链接**: [点此打开](https://weixin.sogou.com/link?url=def)",
+                text,
+            )
 
 
 class AnalyzeRewriteTest(unittest.TestCase):
